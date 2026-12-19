@@ -189,7 +189,7 @@ The unit tier needs no network, service or secret; [TESTING.md](TESTING.md) cove
 
 ```powershell
 dotnet tool restore
-dotnet build --no-incremental --configuration Release /p:RestoreLockedMode=true -warnaserror
+dotnet build --no-incremental --configuration Release -warnaserror
 dotnet jb inspectcode Infrastructure.slnx --no-build -e=WARNING --output=inspectcode.sarif
 dotnet test --project Infrastructure.Tests.Unit --no-build --configuration Release -- --filter-trait "Category=Unit"
 ```

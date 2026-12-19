@@ -5,7 +5,6 @@
     Sonar    = @{ ProjectKey = 'crgolden_Infrastructure' }
     Probe    = @{ Kind = 'dotnet'; Projects = @('Infrastructure.Tests.Unit') }
     Steps    = @(
-        @{ Name = 'Regenerate lock files and push'; Delivery = $true }
         @{ Name = 'Install SonarQube Cloud scanner'; Tool = 'dotnet-sonarscanner'; Inputs = @('*') }
         @{ Name = 'Restore local tools'; Run = @('dotnet', 'tool', 'restore'); Inputs = @('dotnet-tools.json'); Always = $true }
         @{
@@ -26,7 +25,7 @@
             Sonar  = 'build'
             Needs  = @('Restore local tools')
             Inputs = @('*')
-            Run    = @('dotnet', 'build', '--no-incremental', '--configuration', 'Release', '/p:RestoreLockedMode=true', '-warnaserror')
+            Run    = @('dotnet', 'build', '--no-incremental', '--configuration', 'Release', '-warnaserror')
         }
         @{
             Name   = 'ReSharper inspection (jb inspectcode)'
