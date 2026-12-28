@@ -34,7 +34,7 @@ public sealed class AlloyHealthCheck : IHealthCheck
         {
             using var client = _tcpClientFactory();
             await client.ConnectAsync(_alloyHost, _alloyPort, cancellationToken);
-            return HealthCheckResult.Healthy($"TCP connected to {_alloyHost}:{_alloyPort}");
+            return EndpointHealth.ConnectedTo(_alloyHost, _alloyPort);
         }
         catch (Exception ex)
         {

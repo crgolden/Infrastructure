@@ -7,13 +7,15 @@ public sealed class KeepaliveService : BackgroundService
 {
     internal const string HostnameConfigurationKey = "WEBSITE_HOSTNAME";
 
+    private const int PingIntervalMinutes = 10;
+
     private readonly TimeSpan _interval;
     private readonly HttpClient _httpClient;
     private readonly TimeProvider _timeProvider;
     private readonly Uri? _pingUri;
 
     public KeepaliveService(HttpClient httpClient, IConfiguration configuration)
-        : this(httpClient, configuration, TimeSpan.FromMinutes(10), TimeProvider.System)
+        : this(httpClient, configuration, TimeSpan.FromMinutes(PingIntervalMinutes), TimeProvider.System)
     {
     }
 
@@ -30,7 +32,8 @@ public sealed class KeepaliveService : BackgroundService
         _pingUri = IsNullOrWhiteSpace(hostname) ? null : PingUri(hostname);
     }
 
-    internal static Uri PingUri(string hostname) => new Uri($"https://{hostname}/ping");
+    internal static Uri PingUri(string hostname) =>
+        new UriBuilder(Uri.UriSchemeHttps, hostname) { Path = EndpointRoutes.Ping }.Uri;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

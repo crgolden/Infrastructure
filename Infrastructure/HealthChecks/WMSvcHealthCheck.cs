@@ -34,7 +34,7 @@ public sealed class WMSvcHealthCheck : IHealthCheck
         {
             using var client = _tcpClientFactory();
             await client.ConnectAsync(_wmsvcHost, _wmsvcPort, cancellationToken);
-            return HealthCheckResult.Healthy($"TCP connected to {_wmsvcHost}:{_wmsvcPort}");
+            return EndpointHealth.ConnectedTo(_wmsvcHost, _wmsvcPort);
         }
         catch (Exception ex)
         {

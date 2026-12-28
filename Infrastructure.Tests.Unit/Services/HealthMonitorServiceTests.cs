@@ -116,12 +116,11 @@ public sealed class HealthMonitorServiceTests : IDisposable
             .Returns(Task.CompletedTask);
 
         var alertService = new Mock<IAlertService>(MockBehavior.Strict);
-        var windowDays = Random.Shared.Next(1, 30);
-        var maintenanceUntil = DateTimeOffset.UtcNow.AddDays(windowDays);
+        var maintenanceUntil = DateTimeOffset.UtcNow + Generated.NewLiveLease();
         var options = Options.Create(new MonitoringOptions
         {
-            IntervalSeconds = 1,
-            AlertAfterConsecutiveFailures = 1,
+            IntervalSeconds = HealthFixtureConstants.ShortestPollSeconds,
+            AlertAfterConsecutiveFailures = HealthFixtureConstants.FirstFailure,
             MaintenanceUntil = maintenanceUntil,
         });
 
@@ -296,7 +295,7 @@ public sealed class HealthMonitorServiceTests : IDisposable
             healthCheckService.Object,
             hubContext.Object,
             alertService.Object,
-            Options.Create(new MonitoringOptions { IntervalSeconds = null, AlertAfterConsecutiveFailures = 1 }),
+            Options.Create(new MonitoringOptions { IntervalSeconds = null, AlertAfterConsecutiveFailures = HealthFixtureConstants.FirstFailure }),
             _harness.Telemetry));
 
         // Assert
@@ -316,7 +315,7 @@ public sealed class HealthMonitorServiceTests : IDisposable
             healthCheckService.Object,
             hubContext.Object,
             alertService.Object,
-            Options.Create(new MonitoringOptions { IntervalSeconds = 1, AlertAfterConsecutiveFailures = null }),
+            Options.Create(new MonitoringOptions { IntervalSeconds = HealthFixtureConstants.ShortestPollSeconds, AlertAfterConsecutiveFailures = null }),
             _harness.Telemetry));
 
         // Assert
@@ -337,7 +336,7 @@ public sealed class HealthMonitorServiceTests : IDisposable
             healthCheckService.Object,
             hubContext.Object,
             alertService.Object,
-            Options.Create(new MonitoringOptions { IntervalSeconds = 1, AlertAfterConsecutiveFailures = 0 }),
+            Options.Create(new MonitoringOptions { IntervalSeconds = HealthFixtureConstants.ShortestPollSeconds, AlertAfterConsecutiveFailures = HealthFixtureConstants.NoFailures }),
             _harness.Telemetry));
 
         // Assert
@@ -562,7 +561,7 @@ public sealed class HealthMonitorServiceTests : IDisposable
 
         // Assert
         var measurement = Assert.Single(capture.Measurements);
-        Assert.Equal(1, measurement.Value);
+        Assert.Equal(HealthFixtureConstants.FirstFailure, measurement.Value);
         Assert.Equal(Telemetry.Metrics.PollStage, measurement.Tags[Telemetry.Metrics.StageTagName]);
         Assert.Equal(
             typeof(InvalidOperationException).FullName,
@@ -572,7 +571,7 @@ public sealed class HealthMonitorServiceTests : IDisposable
     public void Dispose() => _harness.Dispose();
 
     private static IOptions<MonitoringOptions> GetDefaultOptions() =>
-        Options.Create(new MonitoringOptions { IntervalSeconds = 1, AlertAfterConsecutiveFailures = 1 });
+        Options.Create(new MonitoringOptions { IntervalSeconds = HealthFixtureConstants.ShortestPollSeconds, AlertAfterConsecutiveFailures = HealthFixtureConstants.FirstFailure });
 
     private static HealthReport BuildReport(HealthStatus status, string? name = null)
     {

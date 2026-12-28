@@ -9,12 +9,14 @@ using Elastic.Ingest.Elasticsearch;
 using Elastic.Ingest.Elasticsearch.DataStreams;
 using Elastic.Serilog.Sinks;
 using Elastic.Transport;
+using Infrastructure;
 using Infrastructure.Extensions;
 using Infrastructure.HealthChecks;
 using Infrastructure.Hubs;
 using Infrastructure.Logging;
 using Infrastructure.Models;
 using Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
@@ -22,6 +24,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using MongoDB.Driver;
 using Npgsql;
 using OpenTelemetry.Instrumentation.AspNetCore;
@@ -36,12 +39,12 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger()
 try
 {
     var builder = WebApplication.CreateBuilder(args);
-    string elasticsearchUsername = builder.Configuration.GetRequired<string>("ElasticsearchUsername"),
-        elasticsearchPassword = builder.Configuration.GetRequired<string>("ElasticsearchPassword"),
-        alertRecipientEmail = builder.Configuration.GetRequired<string>("Email1"),
-        infrastructureClientId = builder.Configuration.GetRequired<string>("InfrastructureClientId"),
-        infrastructureClientSecret = builder.Configuration.GetRequired<string>("InfrastructureClientSecret");
-    var oidcAuthority = builder.Configuration.GetRequired<Uri>("OidcAuthority");
+    string elasticsearchUsername = builder.Configuration.GetRequired<string>(SettingKeys.ElasticsearchUsername),
+        elasticsearchPassword = builder.Configuration.GetRequired<string>(SettingKeys.ElasticsearchPassword),
+        alertRecipientEmail = builder.Configuration.GetRequired<string>(SettingKeys.AlertRecipientEmail),
+        infrastructureClientId = builder.Configuration.GetRequired<string>(SettingKeys.InfrastructureClientId),
+        infrastructureClientSecret = builder.Configuration.GetRequired<string>(SettingKeys.InfrastructureClientSecret);
+    var oidcAuthority = builder.Configuration.GetRequired<Uri>(SettingKeys.OidcAuthority);
     IConfigurationSection monitoringOptionsSection = builder.Configuration.GetRequiredSection(nameof(MonitoringOptions)),
         serviceEndpointOptionsSection = builder.Configuration.GetRequiredSection(nameof(ServiceEndpointOptions)),
         sqlConnectionStringBuilderSection = builder.Configuration.GetRequiredSection(nameof(SqlConnectionStringBuilder)),
@@ -49,9 +52,9 @@ try
     var sqlConnectionStringBuilder = sqlConnectionStringBuilderSection.Get<SqlConnectionStringBuilder>() ?? throw new InvalidOperationException($"Invalid '{nameof(SqlConnectionStringBuilder)}' configuration.");
     var postgreSqlConnectionStringBuilder = postgreSqlConnectionStringBuilderSection.Get<NpgsqlConnectionStringBuilder>() ?? throw new InvalidOperationException($"Invalid '{nameof(NpgsqlConnectionStringBuilder)}' configuration.");
     var telemetryOptions = builder.Configuration.GetRequiredSection(nameof(TelemetryOptions)).Get<TelemetryOptions>() ?? throw new InvalidOperationException($"Invalid '{nameof(TelemetryOptions)}' configuration.");
-    var redisHost = builder.Configuration.GetRequired<string>("RedisHost");
-    var redisPort = builder.Configuration.GetRequired<int>("RedisPort");
-    var redisSsl = builder.Configuration.GetRequired<bool>("RedisSsl");
+    var redisHost = builder.Configuration.GetRequired<string>(SettingKeys.RedisHost);
+    var redisPort = builder.Configuration.GetRequired<int>(SettingKeys.RedisPort);
+    var redisSsl = builder.Configuration.GetRequired<bool>(SettingKeys.RedisSsl);
     var redisEndpoint = new DnsEndPoint(redisHost, redisPort);
     var configurationOptions = new ConfigurationOptions
     {
@@ -59,32 +62,32 @@ try
         EndPoints = [redisEndpoint],
         AbortOnConnectFail = false
     };
-    configurationOptions.Password = builder.Configuration.GetRequired<string>("RedisPassword");
-    string mongoDatabaseName = builder.Configuration.GetRequired<string>("MongoDatabaseName"),
-        mongoServerHost = builder.Configuration.GetRequired<string>("MongoServerHost");
-    var mongoServerPort = builder.Configuration.GetRequired<int>("MongoServerPort");
-    var mongoUseTls = builder.Configuration.GetRequired<bool>("MongoUseTls");
+    configurationOptions.Password = builder.Configuration.GetRequired<string>(SettingKeys.RedisPassword);
+    string mongoDatabaseName = builder.Configuration.GetRequired<string>(SettingKeys.MongoDatabaseName),
+        mongoServerHost = builder.Configuration.GetRequired<string>(SettingKeys.MongoServerHost);
+    var mongoServerPort = builder.Configuration.GetRequired<int>(SettingKeys.MongoServerPort);
+    var mongoUseTls = builder.Configuration.GetRequired<bool>(SettingKeys.MongoUseTls);
     var mongoSettings = new MongoClientSettings
     {
         Server = new MongoServerAddress(mongoServerHost, mongoServerPort),
         UseTls = mongoUseTls
     };
-    var mongoDbUsername = builder.Configuration.GetRequired<string>("MongoDbUsername");
-    var mongoDbPassword = builder.Configuration.GetRequired<string>("MongoDbPassword");
+    var mongoDbUsername = builder.Configuration.GetRequired<string>(SettingKeys.MongoDbUsername);
+    var mongoDbPassword = builder.Configuration.GetRequired<string>(SettingKeys.MongoDbPassword);
     mongoSettings.Credential = MongoCredential.CreateCredential(mongoDatabaseName, mongoDbUsername, mongoDbPassword);
-    postgreSqlConnectionStringBuilder.Username = builder.Configuration.GetRequired<string>("PostgreSqlUserId");
-    postgreSqlConnectionStringBuilder.Password = builder.Configuration.GetRequired<string>("PostgreSqlPassword");
+    postgreSqlConnectionStringBuilder.Username = builder.Configuration.GetRequired<string>(SettingKeys.PostgreSqlUserId);
+    postgreSqlConnectionStringBuilder.Password = builder.Configuration.GetRequired<string>(SettingKeys.PostgreSqlPassword);
     if (builder.Environment.IsProduction())
     {
         var defaultAzureCredentialOptionsSection = builder.Configuration.GetRequiredSection(nameof(DefaultAzureCredentialOptions));
         var defaultAzureCredentialOptions = defaultAzureCredentialOptionsSection.Get<DefaultAzureCredentialOptions>() ?? throw new InvalidOperationException($"Invalid '{nameof(DefaultAzureCredentialOptions)}' section.");
         var tokenCredential = new DefaultAzureCredential(defaultAzureCredentialOptions);
-        Uri blobUri = builder.Configuration.GetRequired<Uri>("BlobUri"),
-            dataProtectionKeyIdentifier = builder.Configuration.GetRequired<Uri>("DataProtectionKeyIdentifier"),
-            elasticsearchNode = builder.Configuration.GetRequired<Uri>("ElasticsearchNode");
-        string applicationName = builder.Configuration.GetRequired<string>("WEBSITE_SITE_NAME"),
-            serviceBusNamespace = builder.Configuration.GetRequired<string>("ServiceBusNamespace");
-        builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options => options.Filter = context => !context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) && !context.Request.Path.StartsWithSegments("/ping", StringComparison.OrdinalIgnoreCase));
+        Uri blobUri = builder.Configuration.GetRequired<Uri>(SettingKeys.BlobUri),
+            dataProtectionKeyIdentifier = builder.Configuration.GetRequired<Uri>(SettingKeys.DataProtectionKeyIdentifier),
+            elasticsearchNode = builder.Configuration.GetRequired<Uri>(SettingKeys.ElasticsearchNode);
+        string applicationName = builder.Configuration.GetRequired<string>(SettingKeys.WebsiteSiteName),
+            serviceBusNamespace = builder.Configuration.GetRequired<string>(SettingKeys.ServiceBusNamespace);
+        builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options => options.Filter = context => !context.Request.Path.StartsWithSegments(EndpointRoutes.Health, StringComparison.OrdinalIgnoreCase) && !context.Request.Path.StartsWithSegments(EndpointRoutes.Ping, StringComparison.OrdinalIgnoreCase));
         builder.Logging.AddOpenTelemetry(openTelemetryLoggerOptions =>
         {
             openTelemetryLoggerOptions.IncludeFormattedMessage = true;
@@ -99,7 +102,7 @@ try
                     [elasticsearchNode],
                     elasticsearchSinkOptions =>
                     {
-                        elasticsearchSinkOptions.DataStream = new DataStreamName("logs", "app", nameof(Infrastructure));
+                        elasticsearchSinkOptions.DataStream = new DataStreamName(HostingConstants.LogDataStreamType, HostingConstants.LogDataStreamDataset, nameof(Infrastructure));
                         elasticsearchSinkOptions.BootstrapMethod = BootstrapMethod.Failure;
                         elasticsearchSinkOptions.TextFormatting.MapCustom = (ecsDocument, _) =>
                         {
@@ -115,22 +118,22 @@ try
                     }))
             .AddOpenTelemetry()
             .ConfigureResource(resourceBuilder => resourceBuilder
-                .AddService(applicationName, null, typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0")
+                .AddService(applicationName, null, typeof(Program).Assembly.GetName().Version?.ToString() ?? HostingConstants.UnversionedAssembly)
                 .AddAttributes(new Dictionary<string, object>
                 {
-                    ["deployment.environment"] = builder.Environment.EnvironmentName.ToLowerInvariant()
+                    [HostingConstants.DeploymentEnvironmentAttribute] = builder.Environment.EnvironmentName.ToLowerInvariant()
                 }))
             .WithMetrics(meterProviderBuilder => meterProviderBuilder
-                .AddMeter("Microsoft.AspNetCore.Hosting")
-                .AddMeter(Infrastructure.Telemetry.Metrics.MeterName)
+                .AddMeter(HostingConstants.HostingMeterName)
+                .AddMeter(Telemetry.Metrics.MeterName)
                 .AddRuntimeInstrumentation()
-                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>("AlloyEndpoint"))))
+                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>(SettingKeys.AlloyEndpoint))))
             .WithTracing(tracerProviderBuilder => tracerProviderBuilder
                 .SetSampler(new AlwaysOnSampler())
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddSqlClientInstrumentation()
-                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>("AlloyEndpoint"))))
+                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>(SettingKeys.AlloyEndpoint))))
             .Services
             .AddDataProtection()
             .SetApplicationName(applicationName)
@@ -139,12 +142,12 @@ try
             .AddAzureClients(azureClientFactoryBuilder =>
             {
                 azureClientFactoryBuilder.UseCredential(tokenCredential);
-                azureClientFactoryBuilder.AddServiceBusClientWithNamespace(serviceBusNamespace).WithName("crgolden");
+                azureClientFactoryBuilder.AddServiceBusClientWithNamespace(serviceBusNamespace).WithName(AlertService.ServiceBusClientName);
             });
     }
     else
     {
-        var serviceBusConnectionString = builder.Configuration.GetRequired<string>("ServiceBusConnectionString");
+        var serviceBusConnectionString = builder.Configuration.GetRequired<string>(SettingKeys.ServiceBusConnectionString);
         builder.Services
             .AddSerilog((serviceProvider, loggerConfiguration) => loggerConfiguration
                 .ReadFrom.Configuration(builder.Configuration)
@@ -153,7 +156,7 @@ try
             .UseEphemeralDataProtectionProvider().Services
             .AddAzureClients(azureClientFactoryBuilder =>
             {
-                azureClientFactoryBuilder.AddServiceBusClient(serviceBusConnectionString).WithName("crgolden");
+                azureClientFactoryBuilder.AddServiceBusClient(serviceBusConnectionString).WithName(AlertService.ServiceBusClientName);
             });
     }
 
@@ -166,12 +169,12 @@ try
         {
             var inArray = UTF8.GetBytes($"{elasticsearchUsername}:{elasticsearchPassword}");
             var credentials = System.Convert.ToBase64String(inArray);
-            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(HostingConstants.BasicScheme, credentials);
         }).Services
         .AddHttpClient<KibanaHealthCheck>(httpClient =>
         {
             var credentials = System.Convert.ToBase64String(UTF8.GetBytes($"{elasticsearchUsername}:{elasticsearchPassword}"));
-            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(HostingConstants.BasicScheme, credentials);
         }).Services
         .AddHttpClient<PlexHealthCheck>().Services
         .AddHttpClient<HomeAssistantHealthCheck>().Services
@@ -186,8 +189,8 @@ try
         .AddHttpClient<CuratorHealthCheck>().Services
         .AddHttpClient<LibrarianHealthCheck>().Services
         .AddHttpClient<SentinelHealthCheck>().Services
-        .AddKeyedTransient<Func<IDbConnection>>("SqlServer", (_, _) => () => new SqlConnection(sqlConnectionStringBuilder.ConnectionString))
-        .AddKeyedTransient<Func<IDbConnection>>("PostgreSql", (_, _) => () => new NpgsqlConnection(postgreSqlConnectionStringBuilder.ConnectionString))
+        .AddKeyedTransient<Func<IDbConnection>>(HostingConstants.SqlServerConnection, (_, _) => () => new SqlConnection(sqlConnectionStringBuilder.ConnectionString))
+        .AddKeyedTransient<Func<IDbConnection>>(HostingConstants.PostgreSqlConnection, (_, _) => () => new NpgsqlConnection(postgreSqlConnectionStringBuilder.ConnectionString))
         .AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(configurationOptions))
         .AddSingleton<IMongoClient>(_ => new MongoClient(mongoSettings))
         .AddTransient<Func<TcpClient>>(_ => () => new TcpClient())
@@ -219,7 +222,7 @@ try
         .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter())).Services
         .AddSingleton<IAlertService, AlertService>()
         .AddSingleton(Options.Create(telemetryOptions))
-        .AddSingleton<Infrastructure.Telemetry>()
+        .AddSingleton<Telemetry>()
         .AddSingleton<HealthMonitorService>()
         .AddSingleton<IHealthMonitorService>(sp => sp.GetRequiredService<HealthMonitorService>())
         .AddHostedService(sp => sp.GetRequiredService<HealthMonitorService>())
@@ -240,10 +243,13 @@ try
             options.Authority = oidcAuthority.ToString();
             options.ClientId = infrastructureClientId;
             options.ClientSecret = infrastructureClientSecret;
-            options.ResponseType = "code";
+            options.ResponseType = OpenIdConnectResponseType.Code;
             options.SaveTokens = false;
             options.GetClaimsFromUserInfoEndpoint = true;
             options.MapInboundClaims = false;
+            options.Scope.Add(AuthorizationPolicies.InfrastructureIdentityScope);
+            options.ClaimActions.MapJsonKey(AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.RoleClaimType);
+            options.TokenValidationParameters.RoleClaimType = AuthorizationPolicies.RoleClaimType;
             if (!builder.Environment.IsProduction())
             {
                 options.Events = new OpenIdConnectEvents
@@ -263,7 +269,7 @@ try
                 };
             }
         }).Services
-        .AddAuthorization();
+        .AddAuthorization(AuthorizationPolicies.RequireViewerByDefault);
 
     var app = builder.Build();
     app.UseSerilogRequestLogging(options =>
@@ -291,18 +297,23 @@ try
 
     app.UseHttpsRedirection();
     app.UseAuthentication();
+    app.Use((ctx, next) =>
+    {
+        CallerTrace.Tag(Activity.Current, ctx.User);
+        return next(ctx);
+    });
     app.UseAuthorization();
-    app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).DisableHttpMetrics();
-    app.MapGet("/ping", () => Results.Ok()).DisableHttpMetrics();
+    app.MapHealthChecks(EndpointRoutes.Health, new HealthCheckOptions { Predicate = _ => false }).DisableHttpMetrics();
+    app.MapGet(EndpointRoutes.Ping, () => Results.Ok()).DisableHttpMetrics();
     app.MapStaticAssets();
     app.MapControllers();
     app.MapRazorPages();
-    app.MapHub<HealthHub>("/hubs/health").DisableHttpMetrics();
+    app.MapHub<HealthHub>(EndpointRoutes.HealthHub).DisableHttpMetrics();
     await app.RunAsync();
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(ex, "Application terminated unexpectedly");
+    Log.Fatal(ex, HostingConstants.TerminatedUnexpectedly);
 }
 finally
 {

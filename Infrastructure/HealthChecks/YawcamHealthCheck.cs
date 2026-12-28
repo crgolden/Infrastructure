@@ -34,7 +34,7 @@ public sealed class YawcamHealthCheck : IHealthCheck
         {
             using var client = _tcpClientFactory();
             await client.ConnectAsync(_yawcamHost, _yawcamPort, cancellationToken);
-            return HealthCheckResult.Healthy($"TCP connected to {_yawcamHost}:{_yawcamPort}");
+            return EndpointHealth.ConnectedTo(_yawcamHost, _yawcamPort);
         }
         catch (Exception ex)
         {

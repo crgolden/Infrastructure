@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 public sealed class SqlServerHealthCheck : RelationalHealthCheck
 {
-    public SqlServerHealthCheck([FromKeyedServices("SqlServer")] Func<IDbConnection> connectionFactory)
+    public SqlServerHealthCheck([FromKeyedServices(HostingConstants.SqlServerConnection)] Func<IDbConnection> connectionFactory)
         : base(connectionFactory)
     {
     }

@@ -19,7 +19,7 @@ public sealed class MongoDbHealthCheckTests
                 It.IsAny<BsonDocumentCommand<BsonDocument>>(),
                 It.IsAny<ReadPreference>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BsonDocument(MongoDbHealthCheck.CommandOkField, 1));
+            .ReturnsAsync(new BsonDocument(MongoDbHealthCheck.CommandOkField, HealthFixtureConstants.MongoCommandSucceeded));
 
         var client = new Mock<IMongoClient>(MockBehavior.Strict);
         client.Setup(c => c.GetDatabase(MongoDbHealthCheck.DatabaseName, It.IsAny<MongoDatabaseSettings>())).Returns(db.Object);

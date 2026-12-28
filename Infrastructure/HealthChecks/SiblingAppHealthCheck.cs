@@ -15,7 +15,7 @@ public abstract class SiblingAppHealthCheck : IHealthCheck
         _httpClient = httpClient;
         var baseUri = configuration.GetValue<Uri?>(configKey)
             ?? throw new InvalidOperationException($"Invalid '{configKey}'.");
-        _requestUri = new Uri(baseUri, "/health");
+        _requestUri = new Uri(baseUri, EndpointRoutes.Health);
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
@@ -25,13 +25,13 @@ public abstract class SiblingAppHealthCheck : IHealthCheck
             var response = await _httpClient.GetAsync(_requestUri, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return HealthCheckResult.Unhealthy($"HTTP {(int)response.StatusCode}");
+                return EndpointHealth.FromStatusOf(response);
             }
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             return string.Equals(body.Trim(), HealthyBody, StringComparison.Ordinal)
-                ? HealthCheckResult.Healthy($"HTTP {(int)response.StatusCode}")
-                : HealthCheckResult.Unhealthy($"Unexpected response: {body}");
+                ? EndpointHealth.FromStatusOf(response)
+                : EndpointHealth.AnsweredUnexpectedly(body);
         }
         catch (Exception ex)
         {

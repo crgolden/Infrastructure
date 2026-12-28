@@ -86,7 +86,7 @@ public sealed class SqlServerHealthCheckTests
             InitialCatalog = Generated.NewDatabaseName(),
             UserID = Generated.NewSqlLogin(),
             Password = Generated.NewPassword(),
-            ConnectTimeout = 1,
+            ConnectTimeout = HealthFixtureConstants.ShortestConnectSeconds,
             Encrypt = false,
         }.ConnectionString;
 
@@ -94,7 +94,7 @@ public sealed class SqlServerHealthCheckTests
     {
         var mockCmd = new Mock<IDbCommand>(MockBehavior.Strict);
         mockCmd.SetupSet(c => c.CommandText = RelationalHealthCheck.ProbeCommandText);
-        mockCmd.Setup(c => c.ExecuteScalar()).Returns(1);
+        mockCmd.Setup(c => c.ExecuteScalar()).Returns(Generated.NewRowCount());
         mockCmd.Setup(c => c.Dispose());
         var mockConn = new Mock<IDbConnection>(MockBehavior.Strict);
         mockConn.Setup(c => c.Open());

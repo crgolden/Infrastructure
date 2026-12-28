@@ -20,9 +20,7 @@ public sealed class IisHttpsHealthCheck : IHealthCheck
         try
         {
             var response = await _httpClient.GetAsync(_requestUri, cancellationToken);
-            return response.IsSuccessStatusCode
-                ? HealthCheckResult.Healthy($"HTTP {(int)response.StatusCode}")
-                : HealthCheckResult.Unhealthy($"HTTP {(int)response.StatusCode}");
+            return EndpointHealth.FromStatusOf(response);
         }
         catch (Exception ex)
         {

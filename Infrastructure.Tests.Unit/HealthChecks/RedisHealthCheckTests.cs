@@ -15,7 +15,7 @@ public sealed class RedisHealthCheckTests
         // Arrange
         var db = new Mock<IDatabase>(MockBehavior.Strict);
         db.Setup(d => d.PingAsync(It.IsAny<CommandFlags>()))
-            .ReturnsAsync(TimeSpan.FromMilliseconds(1));
+            .ReturnsAsync(TimeSpan.FromMilliseconds(Generated.NewLatencyMilliseconds()));
         var muxer = new Mock<IConnectionMultiplexer>(MockBehavior.Strict);
         muxer.Setup(m => m.GetDatabase(It.IsAny<int>(), It.IsAny<object>())).Returns(db.Object);
 

@@ -1,5 +1,6 @@
 namespace Infrastructure.Services;
 
+using System.Globalization;
 using Azure.Messaging.ServiceBus;
 using Infrastructure.Models;
 using Microsoft.Extensions.Azure;
@@ -19,6 +20,24 @@ public sealed class AlertService : IAlertService
 
     internal const string EmailQueueName = "email";
 
+    private const string NoDetails = "No details available";
+
+    private const string AlertBodyFormat = """
+                                           <h2 style="color:#dc3545;">Service Alert</h2>
+                                           <p><strong>Service:</strong> {0}</p>
+                                           <p><strong>Status:</strong> {1}</p>
+                                           <p><strong>Details:</strong> {2}</p>
+                                           <p><strong>Detected at:</strong> {3:O}</p>
+                                           """;
+
+    private const string RecoveryBodyFormat = """
+                                              <h2 style="color:#198754;">Service Recovery</h2>
+                                              <p><strong>Service:</strong> {0}</p>
+                                              <p><strong>Status:</strong> {1}</p>
+                                              <p><strong>Details:</strong> {2}</p>
+                                              <p><strong>Recovered at:</strong> {3:O}</p>
+                                              """;
+
     private readonly string _to;
     private readonly ServiceBusClient _serviceBusClient;
 
@@ -35,33 +54,28 @@ public sealed class AlertService : IAlertService
 
     public async Task SendAlertAsync(ServiceHealthResult result, CancellationToken cancellationToken = default)
     {
-        var htmlBody = $"""
-                        <h2 style="color:#dc3545;">Service Alert</h2>
-                        <p><strong>Service:</strong> {result.Name}</p>
-                        <p><strong>Status:</strong> {result.Status}</p>
-                        <p><strong>Details:</strong> {result.Description ?? "No details available"}</p>
-                        <p><strong>Detected at:</strong> {result.CheckedAt:O}</p>
-                        """;
         await SendEmailAsync(
             subject: $"{AlertSubjectPrefix} {result.Name} {SubjectStatusSeparator} {result.Status}",
-            htmlBody: htmlBody,
+            htmlBody: FormatBody(AlertBodyFormat, result),
             cancellationToken: cancellationToken);
     }
 
     public async Task SendRecoveryAsync(ServiceHealthResult result, CancellationToken cancellationToken = default)
     {
-        var htmlBody = $"""
-                        <h2 style="color:#198754;">Service Recovery</h2>
-                        <p><strong>Service:</strong> {result.Name}</p>
-                        <p><strong>Status:</strong> {result.Status}</p>
-                        <p><strong>Details:</strong> {result.Description ?? "No details available"}</p>
-                        <p><strong>Recovered at:</strong> {result.CheckedAt:O}</p>
-                        """;
         await SendEmailAsync(
             subject: $"{RecoverySubjectPrefix} {result.Name} {SubjectStatusSeparator} {result.Status}",
-            htmlBody: htmlBody,
+            htmlBody: FormatBody(RecoveryBodyFormat, result),
             cancellationToken: cancellationToken);
     }
+
+    private static string FormatBody(string bodyFormat, ServiceHealthResult result) =>
+        Format(
+            CultureInfo.InvariantCulture,
+            bodyFormat,
+            result.Name,
+            result.Status,
+            result.Description ?? NoDetails,
+            result.CheckedAt);
 
     private async Task SendEmailAsync(
         string subject,

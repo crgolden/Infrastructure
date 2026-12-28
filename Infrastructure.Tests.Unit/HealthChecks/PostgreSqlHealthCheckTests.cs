@@ -99,7 +99,7 @@ public sealed class PostgreSqlHealthCheckTests
         // Arrange
         var mockCommand = new Mock<IDbCommand>(MockBehavior.Strict);
         mockCommand.SetupSet(c => c.CommandText = RelationalHealthCheck.ProbeCommandText);
-        mockCommand.Setup(c => c.ExecuteScalar()).Returns(1);
+        mockCommand.Setup(c => c.ExecuteScalar()).Returns(Generated.NewRowCount());
         mockCommand.Setup(c => c.Dispose());
         var mockConnection = new Mock<IDbConnection>(MockBehavior.Strict);
         mockConnection.Setup(c => c.Open());
@@ -122,7 +122,7 @@ public sealed class PostgreSqlHealthCheckTests
         // Arrange
         var mockCommand = new Mock<IDbCommand>(MockBehavior.Strict);
         mockCommand.SetupSet(c => c.CommandText = RelationalHealthCheck.ProbeCommandText);
-        mockCommand.Setup(c => c.ExecuteScalar()).Returns(1);
+        mockCommand.Setup(c => c.ExecuteScalar()).Returns(Generated.NewRowCount());
         mockCommand.Setup(c => c.Dispose());
         var mockConnection = new Mock<IDbConnection>(MockBehavior.Strict);
         mockConnection.Setup(c => c.Open());
@@ -148,7 +148,7 @@ public sealed class PostgreSqlHealthCheckTests
     {
         var mockCommand = new Mock<IDbCommand>(MockBehavior.Strict);
         mockCommand.SetupSet(c => c.CommandText = RelationalHealthCheck.ProbeCommandText);
-        mockCommand.Setup(c => c.ExecuteScalar()).Returns(1);
+        mockCommand.Setup(c => c.ExecuteScalar()).Returns(Generated.NewRowCount());
         mockCommand.Setup(c => c.Dispose());
         var mockConnection = new Mock<IDbConnection>(MockBehavior.Strict);
         mockConnection.Setup(c => c.Open());

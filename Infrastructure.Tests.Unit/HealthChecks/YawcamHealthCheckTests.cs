@@ -73,7 +73,7 @@ public sealed class YawcamHealthCheckTests
     public async Task CheckHealthAsync_WhenConnectionSucceeds_ReturnsHealthy()
     {
         // Arrange
-        using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        using var listener = new TcpListener(System.Net.IPAddress.Loopback, HealthFixtureConstants.AnyFreePort);
         listener.Start();
         int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
         try

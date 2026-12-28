@@ -42,8 +42,9 @@ sends no email itself: alerts go to an Azure Service Bus queue that a separate w
 
 ## Boundaries
 
-- The dashboard, `/api/status` and the hub require sign-in; `/health` and `/ping` are anonymous so they can be
-  monitored. The app holds no tokens for downstream calls.
+- The dashboard, `/api/status` and the hub require the `infrastructure.viewer` role, which the `infrastructure` scope
+  carries from the identity provider. It is the default policy, so a bare `[Authorize]` requires it and a new account
+  sees nothing. `/health` and `/ping` are anonymous so they can be monitored. The app holds no tokens for downstream calls.
 - Outbound: every monitored service, and the Service Bus `email` queue. Each monitored host must accept connections
   from wherever the app runs.
 
@@ -52,5 +53,6 @@ sends no email itself: alerts go to an Azure Service Bus queue that a separate w
 - **The poll loop and the keepalive suppress their own telemetry**, so probing every service each cycle emits no
   spans; transitions surface through alerts and SignalR instead. Telemetry is production-only: OpenTelemetry over OTLP
   with one counter, `infrastructure.health_monitor.failures`, and Serilog to an Elasticsearch data stream.
+  `CallerTrace` names the user on each request's span before authorization, so a refused request names its user too.
 - **Warnings are errors**, and CI also fails on any `jb inspectcode` result and any open SonarCloud issue.
 - **Publishing needs `-r win-x86`**: the hosting tier is 32-bit only.

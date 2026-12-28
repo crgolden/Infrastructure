@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 [Authorize]
 [ApiController]
-[Route("api/[controller]")]
+[Route(EndpointRoutes.Controllers)]
 public sealed class StatusController : ControllerBase
 {
     private readonly IHealthMonitorService _healthMonitorService;
