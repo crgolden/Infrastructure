@@ -142,7 +142,7 @@ standalone `sonar-scanner` CLI indexes C# files but publishes no issues, replaci
 empty one. Run from the repo root, in this order: `begin`, the build, coverage, `end`. The `begin` arguments are
 the ones `.github/workflows/main_crgolden-infrastructure.yml` passes, and must stay identical to them. `end` needs
 a Java 17 or later runtime in `JAVA_HOME`, process scope only; the `jre` folder of a SonarScanner CLI install is
-one. Unit coverage is OpenCover (branch-bearing, via `coverlet.console` pinned in `dotnet-tools.json`). OpenCover
+one. Unit coverage is OpenCover (branch-bearing, via `coverlet.console` pinned in `.config/dotnet-tools.json`). OpenCover
 is used rather than Cobertura because it carries branch data, which the quality gate scores against.
 Infrastructure is unit-only in CI, so it is the only report produced.
 
